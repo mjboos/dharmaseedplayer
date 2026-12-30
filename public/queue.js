@@ -1,4 +1,5 @@
 import { createPlaylistStore } from "./playlist.js";
+import { makeReorderable } from "./reorder.js";
 import { linkTo, copyLink } from "./share.js";
 
 const store = createPlaylistStore(localStorage);
@@ -13,29 +14,57 @@ const activeNameEl = document.getElementById("playlist-active-name");
 const picker = document.getElementById("playlist-picker");
 const pickerList = document.getElementById("playlist-picker-list");
 const newPlaylistBtn = document.getElementById("new-playlist-btn");
+const toolbar = document.getElementById("playlist-toolbar");
+const talkCountEl = document.getElementById("playlist-talk-count");
+const deleteActiveBtn = document.getElementById("playlist-delete-btn");
 
 let onPlayCallback = null;
 let onOpenRetreatCallback = null;
 
+function showTalkList() {
+  picker.classList.add("hidden");
+  toolbar.hidden = false;
+  listEl.classList.remove("hidden");
+}
+
+function showPicker() {
+  renderPicker();
+  picker.classList.remove("hidden");
+  toolbar.hidden = true;
+  listEl.classList.add("hidden");
+}
+
 toggleBtn.addEventListener("click", () => {
   panel.classList.toggle("hidden");
   // Always start on the talk list view, not the picker
-  picker.classList.add("hidden");
-  listEl.classList.remove("hidden");
+  showTalkList();
 });
 closeBtn.addEventListener("click", () => panel.classList.add("hidden"));
 
 // Toggle between picker and talk list
 switchBtn.addEventListener("click", () => {
   const showingPicker = !picker.classList.contains("hidden");
-  if (showingPicker) {
-    picker.classList.add("hidden");
-    listEl.classList.remove("hidden");
-  } else {
-    renderPicker();
-    picker.classList.remove("hidden");
-    listEl.classList.add("hidden");
+  if (showingPicker) showTalkList();
+  else showPicker();
+});
+
+// The Queue always exists, so it can only be emptied
+deleteActiveBtn.addEventListener("click", () => {
+  const pl = store.getPlaylist(store.getActivePlaylistId());
+  if (pl.id === "queue") {
+    if (!confirm(`Remove all ${talkCount(pl.talks)} from the queue?`)) return;
+    store.clearPlaylist(pl.id);
+    render();
+  } else if (confirmAndDelete(pl)) {
+    showPicker();
   }
+});
+
+makeReorderable(listEl, {
+  handleSelector: ".queue-drag",
+  onMove: (el, toIndex) => {
+    store.moveTalk(store.getActivePlaylistId(), Number(el.dataset.talkId), toIndex);
+  },
 });
 
 newPlaylistBtn.addEventListener("click", () => {
@@ -43,9 +72,7 @@ newPlaylistBtn.addEventListener("click", () => {
   if (!name || !name.trim()) return;
   const id = store.createPlaylist(name.trim());
   store.setActivePlaylist(id);
-  picker.classList.add("hidden");
-  listEl.classList.remove("hidden");
-  updateHeader();
+  showTalkList();
   render();
 });
 
@@ -92,6 +119,19 @@ export function getPlaylists() {
   return store.getPlaylists();
 }
 
+function talkCount(talks) {
+  return `${talks.length} talk${talks.length !== 1 ? "s" : ""}`;
+}
+
+/** Deletes the playlist if the user confirms. Returns whether it was deleted. */
+function confirmAndDelete(pl) {
+  const contents = pl.talks.length ? ` and its ${talkCount(pl.talks)}` : "";
+  if (!confirm(`Delete "${pl.name}"${contents}?`)) return false;
+  store.deletePlaylist(pl.id);
+  render();
+  return true;
+}
+
 function updateHeader() {
   const pl = store.getPlaylist(store.getActivePlaylistId());
   activeNameEl.textContent = pl ? pl.name : "Queue";
@@ -116,13 +156,11 @@ function renderPicker() {
     btn.className = "playlist-picker-btn";
     btn.innerHTML = `
       <span class="playlist-picker-name">${esc(pl.name)}</span>
-      <span class="playlist-picker-count">${pl.talks.length} talk${pl.talks.length !== 1 ? "s" : ""}</span>
+      <span class="playlist-picker-count">${talkCount(pl.talks)}</span>
     `;
     btn.addEventListener("click", () => {
       store.setActivePlaylist(pl.id);
-      picker.classList.add("hidden");
-      listEl.classList.remove("hidden");
-      updateHeader();
+      showTalkList();
       render();
     });
     el.appendChild(btn);
@@ -149,11 +187,7 @@ function renderPicker() {
       deleteBtn.textContent = "Delete";
       deleteBtn.addEventListener("click", (e) => {
         e.stopPropagation();
-        if (!confirm(`Delete "${pl.name}"?`)) return;
-        store.deletePlaylist(pl.id);
-        updateHeader();
-        renderPicker();
-        render();
+        if (confirmAndDelete(pl)) renderPicker();
       });
 
       actions.appendChild(renameBtn);
@@ -168,8 +202,11 @@ function renderPicker() {
 function render() {
   const activeId = store.getActivePlaylistId();
   const talks = store.getAll(activeId);
-  updateToggleCount();
   updateHeader();
+
+  talkCountEl.textContent = talkCount(talks);
+  deleteActiveBtn.textContent = activeId === "queue" ? "Clear queue" : "Delete playlist";
+  deleteActiveBtn.hidden = activeId === "queue" && talks.length === 0;
 
   if (talks.length === 0) {
     listEl.innerHTML = '<div class="empty-state">Playlist is empty</div>';
@@ -180,7 +217,9 @@ function render() {
   talks.forEach((talk) => {
     const el = document.createElement("div");
     el.className = "queue-item";
+    el.dataset.talkId = talk.id;
     el.innerHTML = `
+      <button class="queue-drag" title="Drag to reorder" aria-label="Reorder: drag, or use the up and down arrow keys"></button>
       <div class="queue-item-info">
         <div class="queue-item-title">${esc(talk.title)}</div>
         <div class="queue-item-teacher">${esc(talk.teacher)}</div>

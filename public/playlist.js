@@ -108,6 +108,25 @@ export function createPlaylistStore(storage) {
       save();
     },
 
+    /** Moves a talk to `toIndex`, its position in the resulting order. */
+    moveTalk(playlistId, talkId, toIndex) {
+      const pl = findPlaylist(playlistId);
+      const talk = pl && pl.talks.find((t) => t.id === talkId);
+      if (!talk) return;
+      const rest = pl.talks.filter((t) => t !== talk);
+      const at = Math.max(0, Math.min(rest.length, toIndex));
+      pl.talks = [...rest.slice(0, at), talk, ...rest.slice(at)];
+      save();
+    },
+
+    /** Removes all talks but keeps the playlist. */
+    clearPlaylist(id) {
+      const pl = findPlaylist(id);
+      if (!pl) return;
+      pl.talks = [];
+      save();
+    },
+
     /** The talk after `talkId` in the playlist, or null if it is last or not in it. */
     getNext(playlistId, talkId) {
       const pl = findPlaylist(playlistId);

@@ -654,6 +654,24 @@ header h1 {
   color: #666;
 }
 
+#playlist-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  padding: 6px 16px;
+  border-bottom: 1px solid #eee;
+}
+
+#playlist-talk-count {
+  font-size: 0.8rem;
+  color: #666;
+}
+
+#playlist-toolbar .playlist-action-btn {
+  padding: 9px 12px;
+}
+
 #queue-list {
   flex: 1;
   overflow-y: auto;
@@ -670,6 +688,57 @@ header h1 {
   gap: 8px;
   padding: 10px 0;
   border-bottom: 1px solid #f0f0f0;
+}
+
+/* Drag handle: spans the row's height and the list's left padding, for an easy touch target */
+.queue-item > .queue-drag {
+  flex-shrink: 0;
+  align-self: stretch;
+  width: 40px;
+  margin: -10px -8px -10px -16px;
+  cursor: grab;
+  touch-action: none;
+}
+
+/* Grip icon: two columns of three dots */
+.queue-drag::before {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 18px;
+  margin: 0 auto;
+  background: radial-gradient(circle, currentColor 1.5px, transparent 2px) 0 0 / 6px 6px;
+}
+
+.queue-item:only-child > .queue-drag {
+  display: none;
+}
+
+/* Keep a touch held on a handle from selecting text (iOS) */
+.queue-drag,
+#queue-list.reordering {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#queue-list.reordering {
+  cursor: grabbing;
+}
+
+#queue-list.reordering .queue-item {
+  transition: transform 0.15s ease;
+}
+
+#queue-list.reordering .queue-item.dragging {
+  position: relative;
+  z-index: 1;
+  /* Span the list's side padding, so the card encloses the handle */
+  margin: 0 -16px;
+  padding: 10px 16px;
+  background: white;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  transition: none;
 }
 
 .queue-item-info {

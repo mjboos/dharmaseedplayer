@@ -132,6 +132,57 @@ test("remove non-existent talk is no-op", () => {
   assert.equal(store.getPlaylist("queue")!.talks.length, 1);
 });
 
+// --- Moving talks ---
+
+test("moveTalk puts a talk at its new position in either direction", () => {
+  const store = createPlaylistStore(mockStorage());
+  store.addTalks("queue", [talk1, talk2, talk3, talk4]);
+  store.moveTalk("queue", 1, 2);
+  assert.deepEqual(ids(store), [2, 3, 1, 4]);
+  store.moveTalk("queue", 4, 0);
+  assert.deepEqual(ids(store), [4, 2, 3, 1]);
+});
+
+test("moveTalk keeps out-of-range positions within the playlist", () => {
+  const store = createPlaylistStore(mockStorage());
+  store.addTalks("queue", [talk1, talk2, talk3]);
+  store.moveTalk("queue", 1, 99);
+  assert.deepEqual(ids(store), [2, 3, 1]);
+  store.moveTalk("queue", 3, -5);
+  assert.deepEqual(ids(store), [3, 2, 1]);
+});
+
+test("moveTalk with an unknown talk or playlist is no-op", () => {
+  const store = createPlaylistStore(mockStorage());
+  store.addTalks("queue", [talk1, talk2]);
+  store.moveTalk("queue", 999, 0);
+  store.moveTalk("nope", 1, 1);
+  assert.deepEqual(ids(store), [1, 2]);
+});
+
+test("moveTalk changes which talk comes next, and persists", () => {
+  const storage = mockStorage();
+  const store = createPlaylistStore(storage);
+  store.addTalks("queue", [talk1, talk2, talk3]);
+  store.moveTalk("queue", 3, 1);
+  assert.deepEqual(store.getNext("queue", 1), talk3);
+  assert.deepEqual(ids(createPlaylistStore(storage)), [1, 3, 2]);
+});
+
+// --- Clearing a playlist ---
+
+test("clearPlaylist removes the talks but keeps the playlist and the others", () => {
+  const storage = mockStorage();
+  const store = createPlaylistStore(storage);
+  const id = store.createPlaylist("Custom");
+  store.addTalk(id, talk1);
+  store.addTalks("queue", [talk1, talk2]);
+  store.clearPlaylist("queue");
+  assert.deepEqual(ids(createPlaylistStore(storage)), []);
+  assert.equal(store.getPlaylists().length, 2);
+  assert.equal(store.getAll(id).length, 1);
+});
+
 // --- getNext() ---
 
 test("getNext() returns the talk after the given one and keeps the playlist intact", () => {
